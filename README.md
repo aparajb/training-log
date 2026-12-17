@@ -1,6 +1,6 @@
 # Training Log
 
-An iPhone home-screen web app for Phase 1 of my training plan: strength, run/walk and mobility, about 30 minutes each morning.
+An iPhone home-screen web app for Phase 1 of a training plan: strength, run/walk and mobility, about 30 minutes each morning.
 
 - **Today:** the session for the day of the week (Mon A, Tue run, Wed B, Thu run, Fri C, Sat flexibility, Sun rest), with DB-H and DB-L weights on each lift and a how-to for each exercise.
 - **Shin rule built in:** log shin pain after each run and answer a "still sore?" check the next morning. Each Monday the running stage moves up, repeats or drops based on the rule, and a run above 5/10 blocks running for 3 days.
