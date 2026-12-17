@@ -223,6 +223,7 @@
   function load() {
     try { state = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch (e) { state = blank(); }
     state.days = state.days || {}; state.weights = state.weights || { H: 10, L: 5 };
+    state.weightLog = state.weightLog || []; state.dismissed = state.dismissed || {};
     state.base = state.base || blank().base;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Couldn\'t save'); } }
@@ -311,7 +312,39 @@
   function lastTop(id, k) {
     const keys = Object.keys(state.days).filter(x => x < k && state.days[x].done && state.days[x].done[id]).sort();
     if (!keys.length) return false;
-    const d = state.days[keys[keys.length - 1]]; return !!(d.top && d.top[id]);
+    const lastK = keys[keys.length - 1], d = state.days[lastK];
+    const side = LIFT_SIDE[id];
+    if (side && lastChange(side) && lastChange(side) > lastK) return false;   // weight went up since
+    return !!(d.top && d.top[id]);
+  }
+
+  // ---------- Dumbbell progression ----------
+  // Plate limits: DB-H tops out around 20 kg, and both together use 30 kg of plates.
+  const DB_STEP = 2.5, DB_MAX = 20, DB_TOTAL = 30;
+  const LIFT_SIDE = {};
+  ['A', 'B', 'C'].forEach(t => SESSIONS[t].items.forEach(it => { if (it.weight && !it.optional) LIFT_SIDE[it.id] = it.weight; }));
+  function lastChange(side) {
+    const l = state.weightLog.filter(e => e.side === side).map(e => e.date).sort();
+    return l.length ? l[l.length - 1] : null;
+  }
+  // For each dumbbell: did every lift that uses it hit the top of the range last week?
+  function dbSuggestions(k) {
+    const mon = mondayOf(k), prev = addDays(mon, -7), out = [];
+    ['H', 'L'].forEach(side => {
+      if (state.dismissed[`${mon}:${side}`]) return;
+      const lc = lastChange(side); if (lc && lc >= prev) return;          // changed last week or this week
+      const ids = Object.keys(LIFT_SIDE).filter(id => LIFT_SIDE[id] === side);
+      const ok = ids.every(id => {
+        let last = null;
+        for (let i = 0; i < 7; i++) { const dk = addDays(prev, i), d = peek(dk); if (d && d.done && d.done[id]) last = d; }
+        return last && last.top && last.top[id];
+      });
+      if (!ok) return;
+      const cur = +state.weights[side], other = +state.weights[side === 'H' ? 'L' : 'H'], next = cur + DB_STEP;
+      const fits = next <= DB_MAX && next + other <= DB_TOTAL && (side === 'H' || next <= +state.weights.H);
+      out.push({ side, cur, next, fits });
+    });
+    return out;
   }
 
   // ---------- Today ----------
@@ -384,6 +417,19 @@
     for (let i = 0; i < 6; i++) { const dk = addDays(dv.mon, i); strip += `<span class="${sessionComplete(dk) ? 'done' : ''}${dk === k ? ' today' : ''}">${names[i]}</span>`; }
     const need = Math.max(0, 4 - dv.cw.sessions);
     h += `<h2>This week</h2><div class="card"><div class="row"><b class="grow">${dv.cw.sessions} of 6 sessions</b><span class="small muted">${need ? `${need} more to count the week` : 'Week counts ✓'}</span></div><div class="week-dots">${strip}</div></div>`;
+
+    // Dumbbell prompts (from last week's "hit the top of the range" flags)
+    dbSuggestions(k).forEach(sg => {
+      h += `<h2>Dumbbells</h2><div class="card"><b>Every DB-${sg.side} lift hit the top of the range last week.</b>`;
+      if (sg.fits) {
+        h += `<p class="small muted" style="margin:4px 0 12px">Set DB-${sg.side} from ${esc(kg(sg.cur))} to ${esc(kg(sg.next))} for this week, and drop back to the bottom of each rep range.</p>
+          <div class="row"><button class="btn small grow" data-db-up="${sg.side}">Go up to ${esc(kg(sg.next))}</button><button class="btn small ghost grow" data-db-no="${sg.side}">Not yet</button></div>`;
+      } else {
+        h += `<p class="small muted" style="margin:4px 0 12px">You're at the limit of your plates (${esc(kg(sg.cur))}). Make those lifts harder instead: 4 s lowering, a pause at the bottom, more reps or a single-leg version.</p>
+          <button class="btn small ghost" data-db-no="${sg.side}">Got it</button>`;
+      }
+      h += `</div>`;
+    });
 
     // Morning shin check after yesterday's run
     const yk = addDays(k, -1), yr = runOf(yk);
@@ -466,6 +512,14 @@
       d.run = d.run || {}; d.run.shin = +b.dataset.shin; editShin = false; save(); renderToday();
     });
     const es = $('#edit-shin'); if (es) es.onclick = () => { editShin = true; renderToday(); };
+    body.querySelectorAll('[data-db-up]').forEach(b => b.onclick = () => {
+      const side = b.dataset.dbUp, from = +state.weights[side], to = from + DB_STEP;
+      state.weights[side] = to; state.weightLog.push({ date: k, side, from, to });
+      save(); renderAll(); toast(`DB-${side} set to ${kg(to)}`);
+    });
+    body.querySelectorAll('[data-db-no]').forEach(b => b.onclick = () => {
+      state.dismissed[`${mondayOf(k)}:${b.dataset.dbNo}`] = true; save(); renderToday();
+    });
     body.querySelectorAll('[data-sore]').forEach(b => b.onclick = () => {
       const y = day(addDays(k, -1)); y.run.sore = b.dataset.sore === '1'; save(); renderToday();
       toast(y.run.sore ? 'Noted — repeat this stage next week' : 'Good — shins passing');
@@ -527,6 +581,14 @@
     }).join('') + `</table>` : `<div class="small muted">No runs logged yet.</div>`;
     h += `</div>`;
 
+    // Dumbbell history
+    const wl = state.weightLog.slice().reverse().slice(0, 10);
+    h += `<h2>Dumbbell increases</h2><div class="card">`;
+    h += wl.length ? `<table class="t"><tr><th>Date</th><th>Dumbbell</th><th>Change</th></tr>` + wl.map(e =>
+      `<tr><td>${esc(fmtShort(e.date))}</td><td>DB-${e.side}</td><td>${esc(kg(e.from))} → ${esc(kg(e.to))}</td></tr>`).join('') + `</table>`
+      : `<div class="small muted">Now DB-H ${esc(kg(state.weights.H))}, DB-L ${esc(kg(state.weights.L))}. Increases will show here.</div>`;
+    h += `</div>`;
+
     // Weight weekly averages
     const wk = {};
     Object.keys(state.days).forEach(dk => { const w = parseFloat(state.days[dk].weight); if (w > 0) { const m = mondayOf(dk); (wk[m] = wk[m] || []).push(w); } });
@@ -583,8 +645,13 @@
       state.setup = true; save(); renderToday(); renderProgress();
     };
     $('#pl-week').addEventListener('change', rebase); $('#pl-stage').addEventListener('change', rebase);
-    $('#pl-h').addEventListener('change', e => { state.weights.H = +e.target.value || state.weights.H; save(); renderToday(); });
-    $('#pl-l').addEventListener('change', e => { state.weights.L = +e.target.value || state.weights.L; save(); renderToday(); });
+    const setW = side => e => {
+      const to = +e.target.value, from = +state.weights[side]; if (!to || to === from) return;
+      state.weights[side] = to; if (to > from) state.weightLog.push({ date: k, side, from, to });
+      save(); renderToday(); renderProgress();
+    };
+    $('#pl-h').addEventListener('change', setW('H'));
+    $('#pl-l').addEventListener('change', setW('L'));
     $('#export').onclick = async () => {
       const data = JSON.stringify(state, null, 2), name = `training-log-backup-${todayKey()}.json`;
       try { const f = new File([data], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Training Log backup' }); return; } }
