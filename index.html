@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181C" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Training Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Training Log</title>
+<style>
+  :root {
+    --bg: #F4F5F7; --card: #FFFFFF; --ink: #1E2228; --muted: #6B7280; --line: #E3E6EB;
+    --accent: #2F5A9E; --accent-soft: #E1E9F6; --warn: #A8631A; --warn-soft: #F8EBDD;
+    --stop: #A33A2C; --stop-soft: #F6DEDA; --good-soft: #DFF0E6; --good: #2E7A4F;
+    --radius: 18px; --tabh: 64px; color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181C; --card: #20242A; --ink: #EEF0F3; --muted: #9AA1AC; --line: #333840;
+      --accent: #7FA6E6; --accent-soft: #1F2C42; --warn: #E2A462; --warn-soft: #3A2C1D;
+      --stop: #E9877A; --stop-soft: #3D2420; --good-soft: #1D3328; --good: #7CC89B;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(var(--tabh) + env(safe-area-inset-bottom) + 16px); -webkit-font-smoothing: antialiased; }
+  main { max-width: 560px; margin: 0 auto; padding: 8px 16px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 14px 0 2px; letter-spacing: -0.02em; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 26px 4px 8px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 4px; }
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; border: 1px solid var(--line); }
+  .card + .card { margin-top: 10px; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); } .small { font-size: 14px; }
+  button { font: inherit; color: inherit; }
+  .btn { appearance: none; border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600; background: var(--accent); color: #fff; cursor: pointer; min-height: 44px; }
+  .btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+  .btn.small { padding: 8px 12px; min-height: 36px; font-size: 14px; }
+  .btn.danger { background: transparent; color: var(--stop); border: 1px solid var(--line); }
+  .btn.on { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .chip { appearance: none; border: 1px solid var(--line); background: var(--bg); border-radius: 99px; padding: 6px 11px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chip.sel { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .scores { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 10px; }
+  .scores button { appearance: none; border: 1px solid var(--line); background: var(--bg); border-radius: 12px; height: 44px; font-size: 17px; font-weight: 600; cursor: pointer; }
+  .scores button.sel { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .scale { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .msg { border-radius: 12px; padding: 12px 14px; margin-top: 12px; font-size: 15px; }
+  .msg.good { background: var(--good-soft); } .msg.info { background: var(--accent-soft); }
+  .msg.warn { background: var(--warn-soft); } .msg.stop { background: var(--stop-soft); }
+  .msg b { display: block; margin-bottom: 2px; }
+  .list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .item { border-top: 1px solid var(--line); } .item:first-child { border-top: 0; }
+  .item-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 60px; }
+  .check { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); background: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+  .check svg { width: 16px; height: 16px; opacity: 0; }
+  .item.done .check { background: var(--accent); border-color: var(--accent); } .item.done .check svg { opacity: 1; }
+  .item.done .name { color: var(--muted); }
+  .name { font-weight: 600; } .dose { color: var(--muted); font-size: 14px; }
+  .more { flex: none; appearance: none; border: 0; background: transparent; color: var(--muted); width: 36px; height: 36px; border-radius: 10px; cursor: pointer; display: grid; place-items: center; }
+  .more svg { transition: transform .2s; } .item.open .more svg { transform: rotate(180deg); }
+  .how { display: none; padding: 0 14px 14px 56px; font-size: 15px; } .item.open .how { display: block; }
+  .how p { margin: 0 0 10px; } .how ul { margin: 0 0 10px; padding-left: 18px; } .how li { margin: 3px 0; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+  .tag.up { color: var(--good); background: var(--good-soft); } .tag.opt { color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+  .db { display: inline-block; font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; margin-right: 4px; }
+  .progress { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+  input[type=number], input[type=text], textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; width: 100%; }
+  textarea { min-height: 70px; resize: vertical; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  label.f { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+  .stepper { display: flex; align-items: center; gap: 10px; }
+  .stepper button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); font-size: 20px; font-weight: 600; cursor: pointer; }
+  .stepper .v { min-width: 48px; text-align: center; font-weight: 700; font-size: 20px; }
+  .setrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .setrow:first-child { border-top: 0; padding-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  .stat .v { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; } .stat .l { color: var(--muted); font-size: 13px; }
+  .chart svg { width: 100%; height: auto; display: block; } .axis { fill: var(--muted); font-size: 10px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 0 6px 6px 0; }
+  table.t td { padding: 8px 6px 8px 0; border-top: 1px solid var(--line); }
+  ul.plain { margin: 0; padding-left: 20px; } ul.plain li { margin: 4px 0; }
+  ol.steps { margin: 6px 0 0; padding-left: 22px; } ol.steps li { margin: 5px 0; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav .tabs { display: flex; max-width: 560px; margin: 0 auto; height: var(--tabh); }
+  nav button { flex: 1; appearance: none; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  nav button svg { width: 24px; height: 24px; } nav button.sel { color: var(--accent); }
+  .view { display: none; } .view.sel { display: block; }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--tabh) + env(safe-area-inset-bottom) + 14px); transform: translateX(-50%) translateY(20px); opacity: 0; transition: .25s;
+    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 99px; font-size: 14px; font-weight: 600; pointer-events: none; z-index: 20; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .week-dots { display: flex; gap: 6px; margin-top: 10px; }
+  .week-dots span { flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); padding: 6px 0; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+  .week-dots span.done { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .week-dots span.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <section class="view sel" id="v-today">
+    <p class="sub" id="t-date"></p>
+    <h1 id="t-title">Today</h1>
+    <p class="sub" id="t-sub"></p>
+    <div id="t-body"></div>
+  </section>
+
+  <section class="view" id="v-progress">
+    <h1>Progress</h1>
+    <p class="sub">Phase 1 is about the habit and your shins. Turning up is the win.</p>
+    <div id="p-body"></div>
+  </section>
+
+  <section class="view" id="v-plan">
+    <h1>Plan &amp; settings</h1>
+    <div id="s-body"></div>
+  </section>
+</main>
+
+<nav>
+  <div class="tabs">
+    <button data-v="today" class="sel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Today</button>
+    <button data-v="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>Progress</button>
+    <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></svg>Plan</button>
+  </div>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =====================================================================
+  // PLAN CONTENT — edit here when the plan changes. Keep ids stable.
+  // weight: 'H' or 'L' shows the dumbbell; ex: true = a lift you can progress.
+  // =====================================================================
+  const STAGES = [
+    'Jog 1 min / walk 2 min × 7',
+    'Jog 2 min / walk 2 min × 6',
+    'Jog 3 min / walk 2 min × 5',
+    'Jog 4 min / walk 1 min × 5',
+    'Jog 6 min / walk 1 min × 3',
+    'Jog 8 min / walk 1 min × 3',
+    'Jog 12 min / walk 1 min / jog 8 min',
+    'Jog 20–25 min continuous',
+  ];
+
+  const MOBILITY = { id: 'mob', name: 'Daily 5-minute mobility', dose: '5 moves · ≈ 5 min',
+    list: ['Elephant walks — hands on the floor, knees bent, straighten one knee then the other — 10 each',
+           'Standing forward fold, relaxed — 45 s', 'Couch stretch — 45 s each side',
+           'Deep squat hold — 60 s total', 'Wall calf stretch — 30 s each side'] };
+
+  const STRENGTH_NOTE = 'Rest 60–90 s between sets. Finish every set with 1–3 good reps still in the tank.';
+
+  const SESSIONS = {
+    A: { title: 'Strength A', sub: 'Legs and shins', time: '30 min', note: STRENGTH_NOTE, items: [
+      { id: 'a_warm', name: 'Warm-up', dose: '≈ 5 min', list: ['20 tibialis raises', '10 bodyweight squats', '10 leg swings each side', '30 s deep squat hold (hold the stair rail)'] },
+      { id: 'a_goblet', ex: true, weight: 'H', name: 'Goblet squat', dose: '3 × 8–12 · 3 s down', how: ['As deep as you can with your heels down.'] },
+      { id: 'a_split', ex: true, name: 'Split squat', dose: '2 × 8–10 each side · bodyweight to start', how: ['Let the front knee travel forward over the toes as far as is comfortable.'] },
+      { id: 'a_rdl', ex: true, weight: 'H', name: 'Romanian deadlift', dose: '3 × 10 · slow', how: ['DB-H held in both hands. Push your hips back and feel the hamstring stretch.'] },
+      { id: 'a_tib', ex: true, name: 'Tibialis raises', dose: '2 × 20–25', how: ['Back against a wall, heels about 30 cm out. Lift your toes toward your shins, then lower.'] },
+      { id: 'a_calf', ex: true, name: 'Single-leg calf raise on a stair', dose: '2 × 10–15 each side · then 1 × 15 knees bent', how: ['Pause 2 s in the bottom stretch.'] },
+      { id: 'a_cool', name: 'Cooldown', dose: 'Wall calf stretch · couch stretch', how: ['Hold each about 30–45 s per side.'] },
+    ]},
+    B: { title: 'Strength B', sub: 'Upper body and core', time: '30 min', note: STRENGTH_NOTE, items: [
+      { id: 'b_warm', name: 'Warm-up', dose: '≈ 5 min', list: ['Arm circles', '8 cat-cows', '10 wall slides', '5 easy push-ups'] },
+      { id: 'b_push', ex: true, name: 'Push-ups', dose: '3 sets · stop 2 reps before failure (≈ 8–10)', how: ['When these get easy, try deficit push-ups with your hands on books.'] },
+      { id: 'b_row', ex: true, weight: 'H', name: 'One-arm row', dose: '3 × 10 each side', how: ['Other hand on a stair or chair. Pull the dumbbell to your hip.'] },
+      { id: 'b_press', ex: true, weight: 'L', name: 'Half-kneeling overhead press', dose: '3 × 8 each side', how: ['One knee down, squeeze that glute, press straight up without leaning.'] },
+      { id: 'b_pull', ex: true, weight: 'L', name: 'Lying pullover', dose: '2 × 10 · slow', how: ['Reach back only as far as your lower back stays down.'] },
+      { id: 'b_core', ex: true, name: 'Dead bug + side plank', dose: 'Dead bug 2 × 8 each side · side plank 2 × 20–30 s each side', how: ['Dead bugs slow, lower back pressed gently into the floor.'] },
+      { id: 'b_cool', name: 'Cooldown', dose: 'Doorway chest stretch · child\'s pose', how: ['About 30–45 s each.'] },
+    ]},
+    C: { title: 'Strength C', sub: 'Athletic and full range', time: '30 min', note: STRENGTH_NOTE, items: [
+      { id: 'c_warm', name: 'Warm-up', dose: '≈ 5 min', list: ['2 min walking the stairs', 'Ankle circles', '10 glute bridges'] },
+      { id: 'c_step', ex: true, weight: 'L', name: 'Step-ups', dose: '3 × 8 each side', how: ['On the stairs, 1 or 2 steps. Drive through the top leg.'] },
+      { id: 'c_slrdl', ex: true, weight: 'L', name: 'Single-leg Romanian deadlift', dose: '2 × 8 each side', how: ['Touch the wall for balance if you need to.'] },
+      { id: 'c_march', ex: true, weight: 'H', name: 'Suitcase march in place', dose: '3 × 40 s each side', how: ['Dumbbell in one hand. Slow high knees, stand tall without leaning.'] },
+      { id: 'c_down', ex: true, name: 'Step-downs from the bottom stair', dose: '2 × 10 each side', how: ['Front foot on the stair. Slowly lower the other heel to the floor, knee over toes.'] },
+      { id: 'c_jeff', ex: true, name: 'Jefferson curl', dose: '2 × 6 · bodyweight only', how: ['Standing on the bottom stair. Very slow; stop at a stretch, never pain.'] },
+      { id: 'c_pogo', ex: true, optional: true, minWeek: 5, needShins: true, name: 'Pogo hops', dose: '2 × 20 · low and quick', how: ['Weeks 5–8 only, and only while your shins are passing the rule.'] },
+      { id: 'c_cool', name: 'Cooldown', dose: 'Deep squat hold · 60 s total', how: [] },
+    ]},
+    RUN: { title: 'Run/walk', sub: 'Walk, run, mobility', time: '30 min', run: true, items: [
+      { id: 'r_warm', name: 'Brisk walk', dose: '5 min', how: ['Before every run.'] },
+      { id: 'r_run', run: true, name: 'Run/walk', dose: '', how: [
+        'Jog slow enough to talk in full sentences. It will feel slower than your current pace — that is the point.',
+        'Short, quick steps: aim for 5–10% above your natural cadence on the Watch. Grass, a track or dirt when you can.',
+        'Set this up as a Custom Workout with intervals in the Watch\'s Workout app.'] },
+      MOBILITY,
+    ]},
+    FLEX: { title: 'Flexibility', sub: 'Daily routine, then 2 rounds', time: '25 min', note: 'Breathe out slowly into each stretch. Mild discomfort is fine, sharp pain is not. Do the list below twice.', items: [
+      { id: 'sat_run', run: true, optional: true, minWeek: 5, needShins: true, name: 'Third run/walk (first)', dose: '', how: ['Weeks 5–8, only if your shins passed the rule. Do it before the stretches.'] },
+      MOBILITY,
+      { id: 'f_9090', name: '90/90 hip switches', dose: '10', how: [] },
+      { id: 'f_pigeon', name: 'Pigeon stretch', dose: '60 s each side', how: [] },
+      { id: 'f_fold', name: 'Seated straight-leg forward fold', dose: '60 s', how: [] },
+      { id: 'f_fly', name: 'Butterfly stretch', dose: '60 s', how: [] },
+      { id: 'f_books', name: 'Open books (lying on side)', dose: '8 each side', how: [] },
+      { id: 'f_reach', name: 'Overhead wall reach', dose: '30 s', how: ['Back flat against the wall, arms up the wall.'] },
+    ]},
+    REST: { title: 'Rest day', sub: 'A walk is fine', rest: true, items: [] },
+  };
+  // Day of week (0 = Sun) → session
+  const WEEK = { 1: 'A', 2: 'RUN', 3: 'B', 4: 'RUN', 5: 'C', 6: 'FLEX', 0: 'REST' };
+  const PHASE_WEEKS = 8;
+
+  // ---------- Storage ----------
+  const KEY = 'traininglog.v1';
+  let state;
+  const blank = () => ({ version: 1, setup: false, base: { week: 1, stage: 1, from: mondayOf(todayKey()) }, weights: { H: 10, L: 5 }, days: {} });
+  function load() {
+    try { state = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch (e) { state = blank(); }
+    state.days = state.days || {}; state.weights = state.weights || { H: 10, L: 5 };
+    state.base = state.base || blank().base;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Couldn\'t save'); } }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+  // ---------- Dates ----------
+  function keyOf(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function todayKey() { return keyOf(new Date()); }
+  function parseKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+  function addDays(k, n) { const d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
+  function mondayOf(k) { const dow = (parseKey(k).getDay() + 6) % 7; return addDays(k, -dow); }
+  const dowOf = k => parseKey(k).getDay();
+  const fmtLong = k => parseKey(k).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtShort = k => parseKey(k).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' });
+  const fmtDM = k => parseKey(k).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+
+  const peek = k => state.days[k];
+  function day(k) {
+    if (!state.days[k]) state.days[k] = {};
+    const d = state.days[k]; d.done = d.done || {}; d.top = d.top || {};
+    return d;
+  }
+  const runOf = k => (peek(k) && peek(k).run) || null;
+  const hasRun = k => { const r = runOf(k); return !!(r && r.shin != null); };
+
+  // ---------- Rules ----------
+  // No running for 3 days after a run scored above 5
+  function noRunDay(k) {
+    for (let i = 1; i <= 3; i++) { const r = runOf(addDays(k, -i)); if (r && r.shin > 5) return true; }
+    return false;
+  }
+  // Shins "passing": no run in the last 7 days above 3, and no next-morning soreness
+  function shinsOK(k) {
+    for (let i = 1; i <= 7; i++) { const r = runOf(addDays(k, -i)); if (r && r.shin != null && (r.shin > 3 || r.sore === true)) return false; }
+    return true;
+  }
+  function requiredIds(type, k) {
+    const s = SESSIONS[type]; if (s.rest) return [];
+    return s.items.filter(it => !it.optional && !(it.run && noRunDay(k)) && !(it.id === 'r_warm' && noRunDay(k))).map(it => it.id);
+  }
+  function sessionComplete(k) {
+    const type = WEEK[dowOf(k)], req = requiredIds(type, k), d = peek(k);
+    return req.length > 0 && !!d && req.every(id => d.done && d.done[id]);
+  }
+  function weekInfo(mon, upTo) {
+    let sessions = 0, runs = 0, maxShin = -1, sore = false, severe = null;
+    for (let i = 0; i < 7; i++) {
+      const k = addDays(mon, i); if (upTo && k > upTo) break;
+      if (i < 6 && sessionComplete(k)) sessions++;
+      const r = runOf(k);
+      if (r && r.shin != null) { runs++; maxShin = Math.max(maxShin, r.shin); if (r.sore === true) sore = true; if (r.shin > 5 && !severe) severe = k; }
+    }
+    return { sessions, runs, maxShin, sore, severe };
+  }
+  // Walk forward week by week from the base to get program week and running stage
+  function derive(k) {
+    let week = state.base.week, stage = state.base.stage, m = state.base.from;
+    const cur = mondayOf(k), log = [];
+    let guard = 0;
+    while (m < cur && guard++ < 520) {
+      const w = weekInfo(m), s0 = stage, counted = w.sessions >= 4;
+      if (w.severe) stage = Math.max(1, stage - 2);
+      else if (w.sessions === 0 && w.runs === 0) stage = Math.max(1, stage - 1);      // missed a whole week
+      else if (w.runs > 0 && w.maxShin <= 3 && !w.sore) stage = Math.min(STAGES.length, stage + 1);
+      log.push({ mon: m, week, sessions: w.sessions, counted, stageStart: s0, stageEnd: stage, runs: w.runs, maxShin: w.maxShin, sore: w.sore, severe: !!w.severe, missed: w.sessions === 0 && w.runs === 0 });
+      if (counted) week++;
+      m = addDays(m, 7);
+    }
+    const cw = weekInfo(cur, k);
+    let stageNow = stage;
+    if (cw.severe && cw.severe < k) stageNow = Math.max(1, stage - 2);
+    return { week, stage: stageNow, stageWeekStart: stage, log, cw, mon: cur };
+  }
+
+  // ---------- UI helpers ----------
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const CHEV = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  let toastT;
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1900); }
+  const openItems = new Set();
+  const kg = v => `${Number(v) % 1 ? Number(v).toFixed(1) : Number(v)} kg`;
+
+  // Last earlier day this exercise was done, and whether it hit the top of the range
+  function lastTop(id, k) {
+    const keys = Object.keys(state.days).filter(x => x < k && state.days[x].done && state.days[x].done[id]).sort();
+    if (!keys.length) return false;
+    const d = state.days[keys[keys.length - 1]]; return !!(d.top && d.top[id]);
+  }
+
+  // ---------- Today ----------
+  function itemsFor(type, k, dv) {
+    const s = SESSIONS[type];
+    return s.items.filter(it => {
+      if (it.minWeek && dv.week < it.minWeek) return false;
+      if (it.needShins && !shinsOK(k)) return false;
+      if (it.run && noRunDay(k)) return false;
+      if (it.id === 'r_warm' && noRunDay(k)) return false;
+      return true;
+    });
+  }
+
+  function itemHTML(it, k, dv) {
+    const d = day(k), done = !!d.done[it.id], open = openItems.has(it.id);
+    let dose = it.run ? `Stage ${dv.stage} · ${STAGES[dv.stage - 1]}` : it.dose;
+    const db = it.weight ? `<span class="db">DB-${it.weight} ${esc(kg(state.weights[it.weight]))}</span>` : '';
+    const up = it.ex && lastTop(it.id, k) ? '<span class="tag up">go harder</span>' : '';
+    const opt = it.optional ? '<span class="tag opt">optional</span>' : '';
+    let how = '';
+    if (it.list) how += `<ul>${it.list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    (it.how || []).forEach(p => how += `<p>${esc(p)}</p>`);
+    if (it.ex && lastTop(it.id, k)) how += `<div class="msg good" style="margin:0 0 10px"><b>Last time you hit the top of the range.</b>Make it harder today: heavier, 4 s down, a pause at the bottom, more reps, or a single-leg version.</div>`;
+    if (it.ex) how += `<button class="btn small ${d.top[it.id] ? 'on' : 'ghost'}" data-act="top">${d.top[it.id] ? '✓ Hit the top of the range' : 'Hit the top of the range on every set?'}</button>`;
+    return `<div class="item${done ? ' done' : ''}${open ? ' open' : ''}" data-id="${it.id}">
+      <div class="item-head">
+        <button class="check" aria-label="Mark ${esc(it.name)} done" data-act="toggle">${CHECK}</button>
+        <div class="grow" data-act="expand"><div class="name">${esc(it.name)}${up}${opt}</div><div class="dose">${db}${esc(dose)}</div></div>
+        ${how ? `<button class="more" aria-label="How to" data-act="expand">${CHEV}</button>` : ''}
+      </div>${how ? `<div class="how">${how}</div>` : ''}</div>`;
+  }
+
+  function scoreButtons(sel, act) {
+    let b = ''; for (let i = 0; i <= 10; i++) b += `<button data-${act}="${i}" class="${sel === i ? 'sel' : ''}">${i}</button>`;
+    return `<div class="scores">${b}</div><div class="scale"><span>0 · none</span><span>10 · worst</span></div>`;
+  }
+
+  function shinMsg(v) {
+    if (v == null) return '';
+    if (v <= 3) return `<div class="msg good"><b>Shins: fine (${v}/10).</b>If they're also fine tomorrow morning, you can move up a stage next week.</div>`;
+    if (v <= 5) return `<div class="msg warn"><b>Shins: ${v}/10.</b>Repeat this stage next week.</div>`;
+    return `<div class="msg stop"><b>Shins: ${v}/10 — stop.</b>Drop back two stages and no running for 3 days. Keep doing strength. See a physio or GP if one spot on the bone is tender to press, it hurts at rest or at night, or it isn't improving after 2–3 weeks.</div>`;
+  }
+
+  let editShin = false;
+  function renderToday() {
+    const k = todayKey(), dv = derive(k), type = WEEK[dowOf(k)], s = SESSIONS[type], d = day(k);
+    $('#t-date').textContent = fmtLong(k);
+    $('#t-title').textContent = s.title;
+    const phaseDone = dv.week > PHASE_WEEKS;
+    $('#t-sub').textContent = phaseDone ? `Phase 1 complete · stage ${dv.stage}` : `Phase 1 · week ${dv.week} of ${PHASE_WEEKS} · running stage ${dv.stage}`;
+    let h = '';
+
+    if (!state.setup) {
+      h += `<h2>Set up</h2><div class="card"><b>Where are you up to?</b>
+        <p class="small muted" style="margin:4px 0 12px">You can change these any time on the Plan tab.</p>
+        ${stepper('Program week', 'su-week', state.base.week, 1, PHASE_WEEKS)}
+        ${stepper('Running stage', 'su-stage', state.base.stage, 1, STAGES.length)}
+        <div class="fields"><div><label class="f">DB-H (kg)</label><input type="number" inputmode="decimal" step="0.5" id="su-h" value="${state.weights.H}"></div>
+        <div><label class="f">DB-L (kg)</label><input type="number" inputmode="decimal" step="0.5" id="su-l" value="${state.weights.L}"></div></div>
+        <button class="btn" id="su-go" style="width:100%;margin-top:14px">Start</button></div>`;
+    }
+
+    if (phaseDone) h += `<div class="msg info"><b>You've finished Phase 1's 8 weeks.</b>Do the week 8 check-in, then it's time to plan Phase 2.</div>`;
+
+    // This week strip
+    const names = ['M', 'T', 'W', 'T', 'F', 'S'];
+    let strip = '';
+    for (let i = 0; i < 6; i++) { const dk = addDays(dv.mon, i); strip += `<span class="${sessionComplete(dk) ? 'done' : ''}${dk === k ? ' today' : ''}">${names[i]}</span>`; }
+    const need = Math.max(0, 4 - dv.cw.sessions);
+    h += `<h2>This week</h2><div class="card"><div class="row"><b class="grow">${dv.cw.sessions} of 6 sessions</b><span class="small muted">${need ? `${need} more to count the week` : 'Week counts ✓'}</span></div><div class="week-dots">${strip}</div></div>`;
+
+    // Morning shin check after yesterday's run
+    const yk = addDays(k, -1), yr = runOf(yk);
+    if (yr && yr.shin != null && yr.sore == null) {
+      h += `<h2>Morning check</h2><div class="card"><b>How are your shins after yesterday's run?</b>
+        <div class="row" style="margin-top:10px"><button class="btn small ghost grow" data-sore="0">Fine</button><button class="btn small ghost grow" data-sore="1">Still sore</button></div></div>`;
+    } else if (yr && yr.sore === true && dowOf(k) !== 0) {
+      h += `<div class="msg warn"><b>Shins were still sore this morning.</b>Repeat your current stage next week.</div>`;
+    }
+
+    if (s.rest) {
+      h += `<h2>Today</h2><div class="card">Rest. A walk is fine. Recovery is where the work turns into progress.</div>`;
+    } else {
+      if (noRunDay(k) && (type === 'RUN')) {
+        h += `<div class="msg stop" style="margin-top:14px"><b>No running today (shin rule).</b>3 days off running after a run above 5/10. Do the mobility, and keep up strength sessions.</div>`;
+      }
+      const items = itemsFor(type, k, dv);
+      const req = items.filter(it => !it.optional), n = req.filter(it => d.done[it.id]).length;
+      h += `<h2>${esc(s.sub)}${s.time ? ` · ${esc(s.time)}` : ''}</h2>
+        <div class="card" style="padding:14px 16px"><div class="row"><b class="grow">${n} of ${req.length} done</b>
+        <button class="btn small ${d.bad ? 'on' : 'ghost'}" id="bad">${d.bad ? 'Bad day: half sets' : 'Bad day?'}</button></div>
+        <div class="progress"><div style="width:${req.length ? (n / req.length) * 100 : 0}%"></div></div>
+        ${d.bad ? '<div class="small muted" style="margin-top:8px">Do half the sets today. Turning up is the habit you\'re building.</div>' : ''}
+        ${s.note ? `<div class="small muted" style="margin-top:8px">${esc(s.note)}</div>` : ''}
+        ${n === req.length && req.length ? '<div class="small" style="margin-top:8px;font-weight:700;color:var(--good)">Session done ✓</div>' : ''}</div>`;
+      h += `<div class="list" id="list" style="margin-top:10px">${items.map(it => itemHTML(it, k, dv)).join('')}</div>`;
+
+      // Run log
+      if (items.some(it => it.run)) {
+        const r = d.run || {};
+        h += `<h2>After the run</h2><div class="card">`;
+        if (r.shin == null || editShin) h += `<b>Shin pain during the run</b>${scoreButtons(r.shin, 'shin')}`;
+        else h += `<div class="row"><div class="grow"><b>Shin pain: ${r.shin}/10</b></div><button class="btn small ghost" id="edit-shin">Change</button></div>`;
+        h += shinMsg(editShin ? null : r.shin);
+        h += `<div class="fields"><div><label class="f">Distance (km, optional)</label><input type="number" inputmode="decimal" step="0.01" id="run-km" value="${esc(r.km || '')}"></div>
+          <div><label class="f">Time (mm:ss, optional)</label><input type="text" inputmode="numeric" placeholder="25:30" id="run-time" value="${esc(r.time || '')}"></div></div></div>`;
+      }
+    }
+
+    // Weigh-in
+    h += `<h2>Weigh-in · optional, 2–3 mornings a week</h2><div class="card"><div class="row">
+      <input type="number" inputmode="decimal" step="0.1" id="wt" placeholder="kg, after the toilet, before food" value="${esc(d.weight || '')}"></div></div>`;
+    h += `<h2>Notes</h2><div class="card"><textarea id="note" placeholder="How it felt, what to change…">${esc(d.note || '')}</textarea></div>`;
+
+    $('#t-body').innerHTML = h;
+    wireToday(k);
+  }
+
+  function stepper(label, id, v, min, max) {
+    return `<div class="setrow"><span>${label}</span><div class="stepper" data-min="${min}" data-max="${max}" id="${id}">
+      <button data-d="-1">−</button><span class="v">${v}</span><button data-d="1">+</button></div></div>`;
+  }
+  function wireSteppers(root) {
+    root.querySelectorAll('.stepper').forEach(st => st.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const v = st.querySelector('.v'), n = Math.min(+st.dataset.max, Math.max(+st.dataset.min, +v.textContent + +b.dataset.d));
+      v.textContent = n; st.dispatchEvent(new CustomEvent('change', { detail: n }));
+    }));
+  }
+
+  function wireToday(k) {
+    const d = day(k), body = $('#t-body');
+    wireSteppers(body);
+    const go = $('#su-go');
+    if (go) go.onclick = () => {
+      state.base = { week: +$('#su-week .v').textContent, stage: +$('#su-stage .v').textContent, from: mondayOf(k) };
+      state.weights = { H: +$('#su-h').value || 10, L: +$('#su-l').value || 5 };
+      state.setup = true; save(); renderAll(); toast('All set');
+    };
+    const list = $('#list');
+    if (list) list.onclick = e => {
+      const a = e.target.closest('[data-act]'), it = e.target.closest('.item'); if (!a || !it) return;
+      const id = it.dataset.id;
+      if (a.dataset.act === 'toggle') { d.done[id] = !d.done[id]; if (d.done[id] && navigator.vibrate) navigator.vibrate(10); }
+      else if (a.dataset.act === 'expand') { openItems.has(id) ? openItems.delete(id) : openItems.add(id); }
+      else if (a.dataset.act === 'top') { d.top[id] = !d.top[id]; if (d.top[id]) toast('Noted — go harder next time'); }
+      save(); renderToday();
+    };
+    const bad = $('#bad'); if (bad) bad.onclick = () => { d.bad = !d.bad; save(); renderToday(); };
+    body.querySelectorAll('[data-shin]').forEach(b => b.onclick = () => {
+      d.run = d.run || {}; d.run.shin = +b.dataset.shin; editShin = false; save(); renderToday();
+    });
+    const es = $('#edit-shin'); if (es) es.onclick = () => { editShin = true; renderToday(); };
+    body.querySelectorAll('[data-sore]').forEach(b => b.onclick = () => {
+      const y = day(addDays(k, -1)); y.run.sore = b.dataset.sore === '1'; save(); renderToday();
+      toast(y.run.sore ? 'Noted — repeat this stage next week' : 'Good — shins passing');
+    });
+    const bindVal = (sel, fn) => { const el = $(sel); if (el) el.addEventListener('change', () => { fn(el.value.trim()); save(); }); };
+    bindVal('#run-km', v => { d.run = d.run || {}; d.run.km = v; });
+    bindVal('#run-time', v => { d.run = d.run || {}; d.run.time = v; });
+    bindVal('#wt', v => { d.weight = v; });
+    const note = $('#note'); let t;
+    note.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { d.note = note.value; save(); }, 300); });
+    note.addEventListener('blur', () => { d.note = note.value; save(); });
+  }
+
+  // ---------- Progress ----------
+  const toSec = t => { const m = /^(\d+):(\d{1,2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+  const fmtPace = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+  function renderProgress() {
+    const k = todayKey(), dv = derive(k);
+    let h = `<h2>Now</h2><div class="stats">
+      <div class="stat"><div class="v">${Math.min(dv.week, PHASE_WEEKS)}</div><div class="l">program week</div></div>
+      <div class="stat"><div class="v">${dv.stage}</div><div class="l">running stage</div></div>
+      <div class="stat"><div class="v">${dv.cw.sessions}/6</div><div class="l">this week</div></div></div>`;
+
+    // Weeks table
+    const rows = dv.log.slice(-8).reverse();
+    h += `<h2>Weeks</h2><div class="card">`;
+    if (!rows.length) h += `<div class="small muted">Finished weeks will show here, with whether they counted and what your shins did to your running stage.</div>`;
+    else {
+      h += `<table class="t"><tr><th>Week of</th><th>Sessions</th><th>Counted</th><th>Stage</th></tr>` + rows.map(w => {
+        const st = w.stageEnd > w.stageStart ? `${w.stageStart} → ${w.stageEnd} ↑` : w.stageEnd < w.stageStart ? `${w.stageStart} → ${w.stageEnd} ↓` : `${w.stageEnd} (repeat)`;
+        return `<tr><td>${esc(fmtDM(w.mon))}<div class="small muted">wk ${w.week}</div></td><td>${w.sessions}/6</td><td>${w.counted ? '✓' : 'Repeat'}</td><td>${st}</td></tr>`;
+      }).join('') + `</table>`;
+    }
+    h += `</div>`;
+
+    // Shin chart
+    const N = 28, W = 340, H = 160, L = 24, R = 8, T = 10, B = 24;
+    const xs = i => L + (i / (N - 1)) * (W - L - R), ys = v => T + (1 - v / 10) * (H - T - B);
+    let g = `<rect x="${L}" y="${ys(3)}" width="${W - L - R}" height="${ys(0) - ys(3)}" fill="var(--good-soft)"/>
+             <rect x="${L}" y="${ys(5)}" width="${W - L - R}" height="${ys(3) - ys(5)}" fill="var(--warn-soft)"/>`;
+    [0, 3, 5, 10].forEach(v => g += `<text class="axis" x="${L - 6}" y="${ys(v) + 3}" text-anchor="end">${v}</text>`);
+    let dots = '', any = false;
+    for (let i = 0; i < N; i++) {
+      const dk = addDays(k, i - (N - 1)), r = runOf(dk);
+      if ([0, Math.floor((N - 1) / 2), N - 1].includes(i)) g += `<text class="axis" x="${xs(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === N - 1 ? 'end' : 'middle'}">${esc(fmtDM(dk))}</text>`;
+      if (r && r.shin != null) { any = true; dots += `<circle cx="${xs(i)}" cy="${ys(r.shin)}" r="4.5" fill="${r.shin > 5 ? 'var(--stop)' : r.shin > 3 ? 'var(--warn)' : 'var(--accent)'}"/>${r.sore ? `<circle cx="${xs(i)}" cy="${ys(r.shin)}" r="8" fill="none" stroke="var(--warn)" stroke-width="1.5"/>` : ''}`; }
+    }
+    if (!any) g += `<text class="axis" x="${W / 2}" y="${H / 2}" text-anchor="middle" style="font-size:13px">Runs will appear here</text>`;
+    h += `<h2>Shin pain on runs · last 28 days</h2><div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Shin pain per run">${g}${dots}</svg>
+      <div class="small muted" style="margin-top:6px">Green 0–3: move up · amber 4–5: repeat · above 5: stop. A ring means still sore next morning.</div></div>`;
+
+    // Run log
+    const runKeys = Object.keys(state.days).filter(hasRun).sort().reverse().slice(0, 20);
+    h += `<h2>Runs</h2><div class="card">`;
+    h += runKeys.length ? `<table class="t"><tr><th>Date</th><th>Shins</th><th>km</th><th>Time</th><th>Pace</th></tr>` + runKeys.map(rk => {
+      const r = runOf(rk), s = toSec(r.time), km = parseFloat(r.km);
+      return `<tr><td>${esc(fmtShort(rk))}</td><td>${r.shin}${r.sore ? ' · sore' : ''}</td><td>${r.km ? esc(r.km) : '–'}</td><td>${r.time ? esc(r.time) : '–'}</td><td>${s && km ? fmtPace(s / km) + '/km' : '–'}</td></tr>`;
+    }).join('') + `</table>` : `<div class="small muted">No runs logged yet.</div>`;
+    h += `</div>`;
+
+    // Weight weekly averages
+    const wk = {};
+    Object.keys(state.days).forEach(dk => { const w = parseFloat(state.days[dk].weight); if (w > 0) { const m = mondayOf(dk); (wk[m] = wk[m] || []).push(w); } });
+    const wkeys = Object.keys(wk).sort().reverse().slice(0, 8);
+    h += `<h2>Weight · weekly average</h2><div class="card">`;
+    h += wkeys.length ? `<table class="t"><tr><th>Week of</th><th>Average</th><th>Weigh-ins</th><th>Change</th></tr>` + wkeys.map((m, i) => {
+      const avg = wk[m].reduce((a, b) => a + b, 0) / wk[m].length, prev = wkeys[i + 1] ? wk[wkeys[i + 1]].reduce((a, b) => a + b, 0) / wk[wkeys[i + 1]].length : null;
+      return `<tr><td>${esc(fmtDM(m))}</td><td>${avg.toFixed(1)} kg</td><td>${wk[m].length}</td><td>${prev != null ? ((avg - prev) >= 0 ? '+' : '') + (avg - prev).toFixed(1) : '–'}</td></tr>`;
+    }).join('') + `</table><div class="small muted" style="margin-top:8px">Target: losing 0.25–0.5 kg a week. If the average and your waist haven't moved in 3 weeks, cut the rice portion a little more.</div>` : `<div class="small muted">Log a weigh-in on the Today tab 2–3 mornings a week.</div>`;
+    h += `</div>`;
+    $('#p-body').innerHTML = h;
+  }
+
+  // ---------- Plan ----------
+  function renderPlan() {
+    const k = todayKey(), dv = derive(k);
+    let h = `<h2>Where you're up to</h2><div class="card">
+      ${stepper('Program week', 'pl-week', Math.min(dv.week, PHASE_WEEKS), 1, PHASE_WEEKS)}
+      ${stepper('Running stage', 'pl-stage', dv.stage, 1, STAGES.length)}
+      <div class="small muted" style="margin-top:6px">These update themselves each Monday from your logs. Only change them to correct something.</div></div>`;
+    h += `<h2>Dumbbells this week</h2><div class="card"><div class="fields" style="margin-top:0">
+      <div><label class="f">DB-H (kg)</label><input type="number" inputmode="decimal" step="0.5" id="pl-h" value="${state.weights.H}"></div>
+      <div><label class="f">DB-L (kg)</label><input type="number" inputmode="decimal" step="0.5" id="pl-l" value="${state.weights.L}"></div></div>
+      <div class="small muted" style="margin-top:8px">Set them at the start of the week so you never change plates mid-session. They top out around 20 kg; after that, progress with tempo, pauses, reps or single-leg versions.</div></div>`;
+    h += `<h2>Weekly schedule</h2><div class="card small"><table class="t">
+      ${[1, 2, 3, 4, 5, 6, 0].map(i => { const s = SESSIONS[WEEK[i]]; return `<tr><td><b>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]}</b></td><td>${esc(s.title)}${s.sub ? ` <span class="muted">· ${esc(s.sub)}</span>` : ''}</td></tr>`; }).join('')}
+      </table><div class="muted" style="margin-top:8px">Weeks 5–8: Saturday adds a third run/walk first, if your shins pass the rule.</div></div>`;
+    h += `<h2>Running stages</h2><div class="card small"><table class="t">${STAGES.map((s, i) => `<tr><td><b>${i + 1}</b>${i + 1 === dv.stage ? ' ←' : ''}</td><td>${esc(s)}</td></tr>`).join('')}</table></div>`;
+    h += `<h2>Rules</h2><div class="card small"><ul class="plain">
+      <li><b>Shin rule</b> — move up at most one stage per week. 0–3 during the run and gone by next morning → move up. 4–5, or still sore next morning → repeat. Above 5, limping or getting worse as you run → stop, drop back two stages, no running for 3 days (keep strength).</li>
+      <li><b>A week counts</b> if you did at least 4 of the 6 sessions. Fewer → repeat that week. Don't make up missed sessions.</li>
+      <li><b>Bad day</b> (poor sleep, sore, busy): do half the sets.</li>
+      <li><b>Missed a whole week:</b> restart one running stage lower, keep your strength numbers.</li>
+      <li><b>Strength:</b> when every set hits the top of the rep range with good form, make it harder next session.</li></ul></div>`;
+    h += `<h2>See a physio or GP if</h2><div class="card small" style="border-color:var(--stop)"><ul class="plain">
+      <li>One spot on the shin bone is tender to press.</li><li>It hurts at rest or at night.</li><li>It isn't improving after 2–3 weeks.</li></ul>
+      <div class="muted" style="margin-top:6px">Those can point to a stress fracture.</div></div>`;
+    h += `<h2>Study-break snacks</h2><div class="card small"><div class="muted" style="margin-bottom:6px">Once per study hour, pick one. Aim for 3–6 a day. No logging needed.</div><ul class="plain">
+      <li>10 push-ups (stop 2 short of failure)</li><li>15 bodyweight squats</li><li>20 tibialis raises</li><li>15 calf raises on the stair</li><li>60 s deep squat hold</li><li>Walk the stairs 3 times</li></ul></div>`;
+    h += `<h2>Daily reminder</h2><div class="card small">In <b>Reminders</b>: New Reminder → "Training Log" → tap ⓘ → turn on Date and Time (e.g. 6:30 am) → Repeat: Daily. Keep the app icon in your dock.</div>`;
+    h += `<h2>Backup</h2><div class="card small"><p style="margin:0 0 10px">Your logs live only on this phone.</p><div class="row" style="flex-wrap:wrap">
+      <button class="btn small" id="export">Save backup</button><button class="btn small ghost" id="import-btn">Restore backup</button>
+      <input type="file" id="import" accept="application/json,.json" hidden></div></div>`;
+    h += `<h2>Reset</h2><div class="card small"><button class="btn small danger" id="reset">Delete all data</button></div>
+      <p class="small muted" style="text-align:center;margin:24px 0 8px">Training Log · Phase 1</p>`;
+    $('#s-body').innerHTML = h;
+    wirePlan(k);
+  }
+
+  function wirePlan(k) {
+    const body = $('#s-body'); wireSteppers(body);
+    const rebase = () => {
+      state.base = { week: +$('#pl-week .v').textContent, stage: +$('#pl-stage .v').textContent, from: mondayOf(k) };
+      state.setup = true; save(); renderToday(); renderProgress();
+    };
+    $('#pl-week').addEventListener('change', rebase); $('#pl-stage').addEventListener('change', rebase);
+    $('#pl-h').addEventListener('change', e => { state.weights.H = +e.target.value || state.weights.H; save(); renderToday(); });
+    $('#pl-l').addEventListener('change', e => { state.weights.L = +e.target.value || state.weights.L; save(); renderToday(); });
+    $('#export').onclick = async () => {
+      const data = JSON.stringify(state, null, 2), name = `training-log-backup-${todayKey()}.json`;
+      try { const f = new File([data], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Training Log backup' }); return; } }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+    $('#import-btn').onclick = () => $('#import').click();
+    $('#import').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try { const o = JSON.parse(await f.text()); if (!o || typeof o.days !== 'object') throw 0;
+        if (!confirm('Replace everything on this phone with this backup?')) return;
+        state = o; save(); load(); renderAll(); toast('Backup restored');
+      } catch (err) { toast('That file isn\'t a Training Log backup'); }
+      e.target.value = '';
+    };
+    $('#reset').onclick = () => { if (!confirm('Delete all logs on this phone? This can\'t be undone.')) return; state = blank(); save(); renderAll(); toast('All data deleted'); };
+  }
+
+  // ---------- Shell ----------
+  function show(v) {
+    document.querySelectorAll('.view').forEach(x => x.classList.toggle('sel', x.id === 'v-' + v));
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('sel', b.dataset.v === v));
+    if (v === 'progress') renderProgress(); if (v === 'plan') renderPlan(); if (v === 'today') renderToday();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+  function renderAll() { renderToday(); renderProgress(); renderPlan(); }
+  let lastKey = todayKey();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (todayKey() !== lastKey) { lastKey = todayKey(); openItems.clear(); editShin = false; }
+    load(); renderAll();
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  load(); renderAll();
+})();
+</script>
+</body>
+</html>
