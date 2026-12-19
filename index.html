@@ -218,7 +218,10 @@
     FLEX: { title: 'Flexibility', sub: 'Daily routine, then 2 rounds', time: '25 min', note: 'Mobility once, then the six stretches twice (round 1, then round 2). Breathe out slowly into each stretch; mild discomfort is fine, sharp pain is not.', items: [
       { id: 'sat_run', run: true, optional: true, minWeek: 5, needShins: true, name: 'Third run/walk (first)', dose: '', how: ['Weeks 5–8, only if your shins passed the rule. Do it before the stretches.'] },
       MOBILITY,
-      { id: 'f_9090', name: '90/90 hip switches', dose: '10', how: [] },
+      { id: 'f_9090', name: '90/90 hip switches', dose: '10 total (5 each side)', how: [
+        'Hands on the floor behind you is fine. Lean back a little and swing your knees from side to side, slowly, chest tall.',
+        'If your hips feel stuck or your back rounds, sit on a folded towel or cushion. Knees only go as low as is comfortable.',
+        'Progress over the weeks: two hands → one hand → fingertips → hands-free. When it\'s easy, build to 10 each side.'] },
       { id: 'f_pigeon', name: 'Pigeon stretch', dose: '60 s each side', how: [] },
       { id: 'f_fold', name: 'Seated straight-leg forward fold', dose: '60 s', how: [] },
       { id: 'f_fly', name: 'Butterfly stretch', dose: '60 s', how: [] },
@@ -239,6 +242,33 @@
     b_core: { sets: 4, labels: ['Dead bug · set 1 of 2', 'Dead bug · set 2 of 2', 'Side plank · set 1 of 2', 'Side plank · set 2 of 2'], hold: 30, holdFrom: 2, sides: 2 },
     c_step: { sets: 3 }, c_slrdl: { sets: 2 }, c_march: { sets: 3, hold: 40, sides: 2 }, c_down: { sets: 2 }, c_jeff: { sets: 2 }, c_pogo: { sets: 2 },
     c_cool: { hold: 60 },
+    // Multi-move tiles split into one step per move
+    a_warm: { parts: [
+      { name: 'Tibialis raises', dose: '20', how: 'Back against a wall, heels out. Lift your toes toward your shins, then lower.' },
+      { name: 'Bodyweight squats', dose: '10' },
+      { name: 'Leg swings', dose: '10 each side', how: 'Hold the wall or rail and swing one leg front to back, relaxed.' },
+      { name: 'Deep squat hold', dose: '30 s · hold the stair rail', hold: 30 }] },
+    b_warm: { parts: [
+      { name: 'Arm circles', dose: '10 forwards, 10 backwards' },
+      { name: 'Cat-cows', dose: '8', how: 'On hands and knees: round your back up, then let it sag as you look up. Slow.' },
+      { name: 'Wall slides', dose: '10', how: 'Back and arms against the wall. Slide your arms up and down, keeping contact.' },
+      { name: 'Easy push-ups', dose: '5' }] },
+    c_warm: { parts: [
+      { name: 'Walk the stairs', dose: '2 min', hold: 120 },
+      { name: 'Ankle circles', dose: '10 each way, each foot' },
+      { name: 'Glute bridges', dose: '10' }] },
+    a_cool: { parts: [
+      { name: 'Wall calf stretch', dose: '30 s each side', hold: 30, sides: 2 },
+      { name: 'Couch stretch', dose: '45 s each side', hold: 45, sides: 2, how: 'Back knee on a cushion, shin up the couch, front foot forward. Squeeze the glute of the back leg.' }] },
+    b_cool: { parts: [
+      { name: 'Doorway chest stretch', dose: '30 s', hold: 30, how: 'Forearms on the door frame, step through gently until you feel the chest open.' },
+      { name: 'Child\'s pose', dose: '45 s', hold: 45 }] },
+    mob: { parts: [
+      { name: 'Elephant walks', dose: '10 each', how: 'Hands on the floor, knees bent. Straighten one knee, then the other.' },
+      { name: 'Standing forward fold', dose: '45 s, relaxed', hold: 45 },
+      { name: 'Couch stretch', dose: '45 s each side', hold: 45, sides: 2 },
+      { name: 'Deep squat hold', dose: '60 s total', hold: 60 },
+      { name: 'Wall calf stretch', dose: '30 s each side', hold: 30, sides: 2 }] },
     f_9090: { rounds: 2 }, f_pigeon: { rounds: 2, hold: 60, sides: 2 }, f_fold: { rounds: 2, hold: 60 },
     f_fly: { rounds: 2, hold: 60 }, f_books: { rounds: 2 }, f_reach: { rounds: 2, hold: 30 },
   };
@@ -247,6 +277,8 @@
 
   // A bad day halves the sets (spread across the range) and does one round
   function expandItem(it, bad) {
+    if (it.parts) return it.parts.map((p, i) => ({ id: `${it.id}~${i + 1}`, item: it, part: p, last: i === it.parts.length - 1,
+      label: `${it.name} · ${i + 1} of ${it.parts.length}`, hold: p.hold || 0, sides: p.sides || 1 }));
     if (it.sets) {
       const n = bad ? Math.ceil(it.sets / 2) : it.sets, idx = [];
       for (let i = 0; i < n; i++) idx.push(n === it.sets ? i : Math.round(i * (it.sets - 1) / Math.max(1, n - 1)));
@@ -266,7 +298,7 @@
   const stepDone = (d, st) => !!(d && d.done && (d.done[st.id] || d.done[st.item.id]));
   function itemTouched(d, id) {
     if (!d || !d.done) return false;
-    return Object.keys(d.done).some(x => d.done[x] && (x === id || x.startsWith(id + '#') || x.startsWith(id + '@')));
+    return Object.keys(d.done).some(x => d.done[x] && (x === id || x.startsWith(id + '#') || x.startsWith(id + '@') || x.startsWith(id + '~')));
   }
   const PHASE_WEEKS = 8;
 
@@ -428,7 +460,7 @@
     const d = day(k), mine = steps.filter(st => st.item === it), nDone = mine.filter(st => stepDone(d, st)).length;
     const done = mine.length > 0 && nDone === mine.length, open = openItems.has(it.id);
     let dose = doseOf(it, dv);
-    if (mine.length > 1) dose += ` · ${nDone}/${mine.length} ${it.rounds ? 'rounds' : 'sets'}`;
+    if (mine.length > 1) dose += ` · ${nDone}/${mine.length} ${it.rounds ? 'rounds' : it.parts ? 'done' : 'sets'}`;
     const db = it.weight ? `<span class="db">DB-${it.weight} ${esc(kg(state.weights[it.weight]))}</span>` : '';
     const up = it.ex && lastTop(it.id, k) ? '<span class="tag up">go harder</span>' : '';
     const opt = it.optional ? '<span class="tag opt">optional</span>' : '';
@@ -561,21 +593,23 @@
     const undo = steps.some(x => stepDone(d, x)) ? '<button class="linkbtn" data-act="undo">↶ Undo last tick</button>' : '';
     if (!st) return `<div class="card focus"><div class="fname" style="color:var(--good)">Session done ✓</div>
       <div class="small muted">Every step ticked off. Add a note below if anything felt off.</div>${undo}</div>`;
-    const it = st.item, pos = steps.indexOf(st) + 1;
-    const db = it.weight ? `<span class="db">DB-${it.weight} ${esc(kg(state.weights[it.weight]))}</span>` : '';
+    const it = st.item, pos = steps.indexOf(st) + 1, pt = st.part;
+    const db = it.weight && !pt ? `<span class="db">DB-${it.weight} ${esc(kg(state.weights[it.weight]))}</span>` : '';
+    const nameOf = x => x.part ? x.part.name : x.item.name;
+    const how = pt ? (pt.how ? `<p>${esc(pt.how)}</p>` : '') : howHTML(it, k);
     const tags = (it.ex && lastTop(it.id, k) ? '<span class="tag up">go harder</span>' : '') + (it.optional ? '<span class="tag opt">optional</span>' : '');
     const holdBtn = st.hold && !(timer && timer.kind === 'hold' && timer.stepId === st.id)
       ? `<button class="btn small ghost" data-act="hold" style="margin-top:12px">▶ Start ${st.hold} s hold${st.sides > 1 ? ' · side 1 of 2' : ''}</button>` : '';
     const later = steps.slice(pos).concat(steps.slice(0, pos - 1)).find(x => !stepDone(d, x) && x !== st);
     return `<div class="card focus">
       <div class="stepno">Step ${pos} of ${steps.length}${st.label ? ` · ${esc(st.label)}` : ''}</div>
-      <div class="fname">${esc(it.name)}${tags}</div>
-      <div class="dose">${db}${esc(doseOf(it, dv))}</div>
+      <div class="fname">${esc(nameOf(st))}${pt ? '' : tags}</div>
+      <div class="dose">${db}${esc(pt ? pt.dose : doseOf(it, dv))}</div>
       <div id="timer"></div>
       ${holdBtn}
-      <div class="how">${howHTML(it, k)}${st.last ? topBtn(it, d) : ''}</div>
+      <div class="how">${how}${st.last && !pt ? topBtn(it, d) : ''}</div>
       <div class="acts"><button class="btn" data-act="done">✓ Done</button><button class="btn ghost" data-act="skip">${it.optional ? 'Skip it' : 'Skip for now'}</button></div>
-      ${later ? `<div class="next">Next: ${esc(later.item.name)}${later.label ? ` · ${esc(later.label)}` : ''}</div>` : ''}
+      ${later ? `<div class="next">Next: ${esc(nameOf(later))}${later.label && !later.part ? ` · ${esc(later.label)}` : ''}</div>` : ''}
       ${undo}</div>`;
   }
 
