@@ -194,7 +194,8 @@
       { id: 'b_row', ex: true, weight: 'H', name: 'One-arm row', dose: '3 × 10 each side', how: ['Other hand on a stair or chair. Pull the dumbbell to your hip.'] },
       { id: 'b_press', ex: true, weight: 'L', name: 'Half-kneeling overhead press', dose: '3 × 8 each side', how: ['One knee down, squeeze that glute, press straight up without leaning.'] },
       { id: 'b_pull', ex: true, weight: 'L', name: 'Lying pullover', dose: '2 × 10 · slow', how: ['Reach back only as far as your lower back stays down.'] },
-      { id: 'b_core', ex: true, name: 'Dead bug + side plank', dose: 'Dead bug 2 × 8 each side · side plank 2 × 20–30 s each side', how: ['Dead bugs slow, lower back pressed gently into the floor.'] },
+      { id: 'b_deadbug', ex: true, name: 'Dead bug', dose: '2 × 8 each side · slow', how: ['Lie on your back, arms pointing at the ceiling, knees bent at 90° over your hips. Press your lower back gently into the floor.', 'Slowly lower one arm overhead and the opposite leg toward the floor, return, then swap sides. 8 each side is one set.'] },
+      { id: 'b_splank', ex: true, name: 'Side plank', dose: '2 × 20–30 s each side', how: ['On your forearm, elbow under your shoulder, body straight from head to feet. Lift your hips and hold.', 'Use the timer: one side, then the other, is one set. Drop to your knees if 30 s is too hard.'] },
       { id: 'b_cool', name: 'Cooldown', dose: 'Doorway chest stretch · child\'s pose', how: ['About 30–45 s each.'] },
     ]},
     C: { title: 'Strength C', sub: 'Athletic and full range', time: '30 min', note: STRENGTH_NOTE, items: [
@@ -239,7 +240,7 @@
     a_goblet: { sets: 3 }, a_split: { sets: 2 }, a_rdl: { sets: 3 }, a_tib: { sets: 2 },
     a_calf: { sets: 3, labels: ['Set 1 of 3', 'Set 2 of 3', 'Set 3 of 3 · knees bent, 15 reps'] },
     b_push: { sets: 3 }, b_row: { sets: 3 }, b_press: { sets: 3 }, b_pull: { sets: 2 },
-    b_core: { sets: 4, labels: ['Dead bug · set 1 of 2', 'Dead bug · set 2 of 2', 'Side plank · set 1 of 2', 'Side plank · set 2 of 2'], hold: 30, holdFrom: 2, sides: 2 },
+    b_deadbug: { sets: 2 }, b_splank: { sets: 2, hold: 30, sides: 2 },
     c_step: { sets: 3 }, c_slrdl: { sets: 2 }, c_march: { sets: 3, hold: 40, sides: 2 }, c_down: { sets: 2 }, c_jeff: { sets: 2 }, c_pogo: { sets: 2 },
     c_cool: { hold: 60 },
     // Multi-move tiles split into one step per move
@@ -310,6 +311,12 @@
     try { state = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch (e) { state = blank(); }
     state.days = state.days || {}; state.weights = state.weights || { H: 10, L: 5 };
     state.weightLog = state.weightLog || []; state.dismissed = state.dismissed || {};
+    // Dead bug + side plank used to be one exercise (b_core); split it in old logs
+    const MAP = { b_core: ['b_deadbug', 'b_splank'], 'b_core#1': ['b_deadbug#1'], 'b_core#2': ['b_deadbug#2'], 'b_core#3': ['b_splank#1'], 'b_core#4': ['b_splank#2'] };
+    Object.values(state.days).forEach(d => {
+      if (d.done) Object.keys(MAP).forEach(o => { if (d.done[o]) { MAP[o].forEach(n => d.done[n] = true); delete d.done[o]; } });
+      if (d.top && d.top.b_core) { d.top.b_deadbug = d.top.b_splank = true; delete d.top.b_core; }
+    });
     state.base = state.base || blank().base;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { toast('Couldn\'t save'); } }
