@@ -1,5 +1,5 @@
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'traininglog-v9';
+const VERSION = 'traininglog-v10';
 // Small status cache the page writes for push notifications; survives version bumps.
 const STATUS = 'tl-status';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
@@ -7,8 +7,9 @@ const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-180
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
+// Only clear this app's old copies: other apps on the same origin keep their caches.
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== STATUS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('traininglog-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Network first (so plan updates show up), falling back to the cache when offline.
 self.addEventListener('fetch', e => {
