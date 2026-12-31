@@ -7,8 +7,13 @@ iPhone home-screen web app (PWA) for a Phase 1 training plan: strength, run/walk
 - Plan content: `STAGES` (running), `SESSIONS` (A, B, C, RUN, FLEX, REST), `WEEK` (weekday → session). `META` splits exercises into steps: `sets`, `parts`, `rounds` (Saturday), `hold`/`sides`.
 - Step ids: `id#n` = set n, `id~n` = part n, `id@rN` = round N.
 - `derive()` replays the logs week by week from `state.base` to get the program week (4 of 6 sessions counts a week) and the running stage (shin rule). It must stay a pure function of the logs.
-- Reminders: `worker/` is a Cloudflare Worker (web push, cron every 5 min; tests: `node --test worker/test`, deploy: `npx wrangler deploy` from `worker/`). The app keeps push settings in a separate key `traininglog.push`, and `syncStatus()` updates the badge, the `tl-status` cache that `sw.js` reads for notification text, and the Worker's "done today" flag. VAPID private key, contact and allowed origins are Worker secrets: never in the repo.
+- Reminders: push settings live in a separate key `traininglog.push`; `syncStatus()` updates the badge, the `tl-status` cache that `sw.js` reads for notification text, and the Worker's "done today" flag. See **Push Worker** below.
 - Dumbbell prompts (`dbSuggestions`) come from "hit the top of the range" flags; plate limits: DB-H ≤ 20 kg, both ≤ 30 kg.
+
+## Push Worker
+- Lives in `worker/` (Cloudflare Worker `push-reminders`, deployed separately from Pages: `npx wrangler deploy` from `worker/`; tests: `node --test worker/test`; logs: `npx wrangler tail`). Cron every 5 min sends due reminders; one KV key per subscription (`sub:<id>`).
+- It is shared, not tied to this app. For another app (e.g. first-steps): add the app name and its page origin to the `APPS` secret, then in that app subscribe with the same VAPID public key and `POST /subscribe {app: 'first-steps', subscription, tz, reminders: [{id, time, days, skipIfDone?, title?, body?}]}`, call `/done` when its day is finished, and show the push in its service worker (copy the push code from `index.html` and `sw.js`). Changing `worker/` affects every app using it.
+- **Secrets live only in Cloudflare** (`npx wrangler secret put`): `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APPS`. Never put them in the repo, commits or chat; only the VAPID public key and KV id are committed.
 
 ## Rules
 - **Never lose saved data.** Logs live in `localStorage` key `traininglog.v1`. Keep exercise `id`s stable; if one must change, migrate old logs in `load()` (see the `b_core` split there) so past weeks still count.
