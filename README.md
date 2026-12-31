@@ -36,4 +36,4 @@ One-time setup, from `worker/` (needs Node 18+):
 4. Store the key file in a password manager and delete it. Run `npx wrangler deploy` and put the Worker URL in `index.html` (`PUSH_URL`).
 5. On the phone (iOS 16.4+), open the app from its Home Screen icon: **Plan → Reminders → Turn on reminders**.
 
-Tests: `node --test worker/test`. Live logs: `npx wrangler tail`.
+Tests: `cd worker && npm test`. Live logs: `npx wrangler tail`.

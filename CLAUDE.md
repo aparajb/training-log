@@ -11,7 +11,7 @@ iPhone home-screen web app (PWA) for a Phase 1 training plan: strength, run/walk
 - Dumbbell prompts (`dbSuggestions`) come from "hit the top of the range" flags; plate limits: DB-H ≤ 20 kg, both ≤ 30 kg.
 
 ## Push Worker
-- Lives in `worker/` (Cloudflare Worker `push-reminders`, deployed separately from Pages: `npx wrangler deploy` from `worker/`; tests: `node --test worker/test`; logs: `npx wrangler tail`). Cron every 5 min sends due reminders; one KV key per subscription (`sub:<id>`).
+- Lives in `worker/` (Cloudflare Worker `push-reminders`, deployed separately from Pages: `npx wrangler deploy` from `worker/`; tests: `cd worker && npm test`; logs: `npx wrangler tail`). Cron every 5 min sends due reminders; one KV key per subscription (`sub:<id>`).
 - It is shared, not tied to this app. For another app (e.g. first-steps): add the app name and its page origin to the `APPS` secret, then in that app subscribe with the same VAPID public key and `POST /subscribe {app: 'first-steps', subscription, tz, reminders: [{id, time, days, skipIfDone?, title?, body?}]}`, call `/done` when its day is finished, and show the push in its service worker (copy the push code from `index.html` and `sw.js`). Changing `worker/` affects every app using it.
 - **Secrets live only in Cloudflare** (`npx wrangler secret put`): `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APPS`. Never put them in the repo, commits or chat; only the VAPID public key and KV id are committed.
 
