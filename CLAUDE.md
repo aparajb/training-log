@@ -7,6 +7,7 @@ iPhone home-screen web app (PWA) for a Phase 1 training plan: strength, run/walk
 - Plan content: `STAGES` (running), `SESSIONS` (A, B, C, RUN, FLEX, REST), `WEEK` (weekday → session). `META` splits exercises into steps: `sets`, `parts`, `rounds` (Saturday), `hold`/`sides`.
 - Step ids: `id#n` = set n, `id~n` = part n, `id@rN` = round N.
 - `derive()` replays the logs week by week from `state.base` to get the program week (4 of 6 sessions counts a week) and the running stage (shin rule). It must stay a pure function of the logs.
+- Reminders: `worker/` is a Cloudflare Worker (web push, cron every 5 min; tests: `node --test worker/test`, deploy: `npx wrangler deploy` from `worker/`). The app keeps push settings in a separate key `traininglog.push`, and `syncStatus()` updates the badge, the `tl-status` cache that `sw.js` reads for notification text, and the Worker's "done today" flag. VAPID private key, contact and allowed origins are Worker secrets: never in the repo.
 - Dumbbell prompts (`dbSuggestions`) come from "hit the top of the range" flags; plate limits: DB-H ≤ 20 kg, both ≤ 30 kg.
 
 ## Rules

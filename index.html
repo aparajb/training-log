@@ -108,9 +108,16 @@
   .progress > div { height: 100%; background: var(--accent); border-radius: 99px; transition: width .5s var(--ease); }
 
   /* Forms */
-  input[type=number], input[type=text], textarea { font: inherit; font-size: 17px; color: var(--ink); background: var(--fill); border: 0; border-radius: var(--radius-sm); padding: 11px var(--s3); width: 100%;
+  input[type=number], input[type=text], input[type=time], textarea { font: inherit; font-size: 17px; color: var(--ink); background: var(--fill); border: 0; border-radius: var(--radius-sm); padding: 11px var(--s3); width: 100%;
     outline: 2px solid transparent; outline-offset: 0; transition: outline-color var(--fast) var(--ease); }
   input:focus, textarea:focus { outline-color: var(--accent); }
+  input[type=time] { width: auto; min-width: 116px; text-align: center; font-variant-numeric: tabular-nums; -webkit-appearance: none; }
+  input[type=time]:disabled { opacity: .4; }
+  .switch { appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; border-radius: 99px; background: var(--fill); position: relative; cursor: pointer; margin: 0;
+    transition: background-color var(--fast) var(--ease); }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2);
+    transition: transform var(--med) var(--spring); }
+  .switch:checked { background: var(--good); } .switch:checked::after { transform: translateX(20px); }
   input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
   textarea { min-height: 80px; resize: vertical; }
   .fields { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s3); }
@@ -657,6 +664,7 @@
     lastBar = bar ? bar.style.width : null;
     wireToday(k);
     updateTimer();
+    syncStatus();
   }
 
   // ---------- One-at-a-time view ----------
@@ -923,10 +931,7 @@
       <div class="muted" style="margin-top:6px">Those can point to a stress fracture.</div></div>`;
     h += `<h2>Study-break snacks</h2><div class="card small"><div class="muted" style="margin-bottom:6px">Once per study hour, pick one. Aim for 3–6 a day. No logging needed.</div><ul class="plain">
       <li>10 push-ups (stop 2 short of failure)</li><li>15 bodyweight squats</li><li>20 tibialis raises</li><li>15 calf raises on the stair</li><li>60 s deep squat hold</li><li>Walk the stairs 3 times</li></ul></div>`;
-    h += `<h2>Daily reminder</h2><div class="card small">In <b>Reminders</b>: New Reminder → "Training Log" → tap ⓘ → turn on Date and Time (e.g. 6:30 am) → Repeat: Daily. Keep the app icon in your dock.</div>`;
-    // TEMPORARY (milestone 1): proves a push reaches the phone. Replaced by the Reminders card.
-    if ('PushManager' in window && 'serviceWorker' in navigator) h += `<h2>Push test</h2><div class="card small">
-      <button class="btn small" id="push-test">Subscribe and send a test</button><div class="muted" id="push-status" style="margin-top:8px"></div></div>`;
+    h += `<h2>Reminders</h2><div id="rem"></div>`;
     h += `<h2>Backup</h2><div class="card small"><p style="margin:0 0 10px">Your logs live only on this phone.</p><div class="row" style="flex-wrap:wrap">
       <button class="btn small" id="export">Save backup</button><button class="btn small ghost" id="import-btn">Restore backup</button>
       <input type="file" id="import" accept="application/json,.json" hidden></div></div>`;
@@ -934,6 +939,7 @@
       <p class="small muted" style="text-align:center;margin:24px 0 8px">Training Log · Phase 1</p>`;
     $('#s-body').innerHTML = h;
     wirePlan(k);
+    renderReminders();
   }
 
   function wirePlan(k) {
@@ -957,22 +963,6 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
-    const pt = $('#push-test');
-    if (pt) pt.onclick = async () => {
-      const say = t => { $('#push-status').textContent = t; };
-      try {
-        say('Asking for permission…');
-        if (await Notification.requestPermission() !== 'granted') return say('Notifications are off for this app (Settings → Notifications).');
-        const reg = await navigator.serviceWorker.ready;
-        const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
-        say('Registering…');
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const r1 = await pushApi('/subscribe', { app: PUSH_APP, subscription: sub.toJSON(), tz, reminders: [] });
-        say('Sending a test…');
-        const r2 = await pushApi('/test', { id: r1.id });
-        say(r2.status >= 200 && r2.status < 300 ? `Sent (push service: ${r2.status}). It should arrive in a few seconds.` : `Push service answered ${r2.status}.`);
-      } catch (err) { say(`Failed: ${err && err.message || err}`); }
-    };
     $('#import-btn').onclick = () => $('#import').click();
     $('#import').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -985,13 +975,126 @@
     $('#reset').onclick = () => { if (!confirm('Delete all logs on this phone? This can\'t be undone.')) return; state = blank(); save(); renderAll(); toast('All data deleted'); };
   }
 
-  // ---------- Push ----------
+  // ---------- Push reminders and badge ----------
+  // Settings live in their own key, apart from the training logs and backups.
+  const PKEY = 'traininglog.push';
+  const STATUS_URL = new URL('tl-status.json', location.href).href;
+  const TRAIN_DAYS = [0, 1, 2, 3, 4, 5, 6].filter(i => !SESSIONS[WEEK[i]].rest);
+  const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const installed = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  function pushCfg() {
+    let c; try { c = JSON.parse(localStorage.getItem(PKEY)); } catch (e) {}
+    return Object.assign({ on: false, morning: '06:30', evening: '19:00', eveningOn: true }, c || {});
+  }
+  function savePush(c) { try { localStorage.setItem(PKEY, JSON.stringify(c)); } catch (e) {} }
+  const remindersFor = c => [{ id: 'morning', time: c.morning, days: TRAIN_DAYS },
+    ...(c.eveningOn ? [{ id: 'evening', time: c.evening, days: TRAIN_DAYS, skipIfDone: true }] : [])];
+  // Exercises (tiles) with any required step not done yet; 0 on rest days and when finished
+  function exercisesLeft(k) {
+    const d = peek(k), left = new Set();
+    requiredSteps(WEEK[dowOf(k)], k).forEach(st => { if (!stepDone(d, st)) left.add(st.item.id); });
+    return left.size;
+  }
+  const exerciseCount = (type, k) => new Set(requiredSteps(type, k).map(st => st.item.id)).size;
+
   function b64uBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
   async function pushApi(path, body) {
     const res = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
     return data;
+  }
+
+  async function pushSubscribe(c) {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
+    const { id } = await pushApi('/subscribe', { app: PUSH_APP, subscription: sub.toJSON(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, reminders: remindersFor(c) });
+    if (id !== c.id) c.doneSent = null; // a new subscription has no done flag yet
+    Object.assign(c, { id, on: true, seen: todayKey() }); savePush(c);
+  }
+
+  // Badge, the status sw.js reads for notification text, and the "done today" flag for the Worker
+  let syncing = false, syncAgain = false;
+  async function syncStatus() {
+    const k = todayKey(), type = WEEK[dowOf(k)], left = exercisesLeft(k);
+    if ('setAppBadge' in navigator) (left ? navigator.setAppBadge(left) : navigator.clearAppBadge()).catch(() => {});
+    if ('caches' in window) {
+      const week = {};
+      for (let i = 0; i < 7; i++) { const kk = addDays(k, i), t = WEEK[dowOf(kk)]; week[dowOf(kk)] = { title: SESSIONS[t].title, count: exerciseCount(t, kk) }; }
+      const status = { date: k, title: SESSIONS[type].title, left, total: exerciseCount(type, k), week };
+      caches.open('tl-status').then(c => c.put(STATUS_URL, new Response(JSON.stringify(status), { headers: { 'Content-Type': 'application/json' } }))).catch(() => {});
+    }
+    const c = pushCfg();
+    if (!c.on || !c.id || !pushOK() || Notification.permission !== 'granted') return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    try {
+      if (c.seen !== k) await pushSubscribe(c); // daily: keeps the Worker's record fresh and follows a renewed subscription
+      const done = sessionComplete(k), tag = `${k}:${done}`;
+      // Tell the Worker when today is finished, and again if it is un-finished
+      if (c.doneSent !== tag && (done || c.doneSent === `${k}:true`)) {
+        await pushApi('/done', { id: c.id, date: k, done });
+        c.doneSent = tag; savePush(c);
+      }
+    } catch (e) {
+      if (e && e.message === 'unknown') { c.seen = null; savePush(c); } // the Worker dropped it: re-register next time
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; syncStatus(); }
+    }
+  }
+
+  const round5 = t => { const [h, m] = t.split(':').map(Number), n = Math.round((h * 60 + m) / 5) * 5 % 1440; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`; };
+  function renderReminders(msg) {
+    const el = $('#rem'); if (!el) return;
+    const c = pushCfg(), note = msg ? `<div class="small muted" id="rem-msg" style="margin-top:10px">${esc(msg)}</div>` : '';
+    let h;
+    if (!pushOK()) h = installed()
+      ? `<div class="card small">This phone can't get reminders from web apps. It needs iOS 16.4 or later.</div>`
+      : `<div class="card small">Open Training Log from its Home Screen icon to turn on reminders.</div>`;
+    else if (Notification.permission === 'denied') h = `<div class="card small">Notifications are blocked. Turn them on in <b>Settings → Notifications → Training Log</b>, then come back here.</div>`;
+    else if (!c.on) h = `<div class="card small"><p style="margin:0 0 12px">A morning reminder on training days, and an evening nudge only if the session isn't finished. The icon badge shows how many exercises are left today.</p>
+      <button class="btn" id="rem-on" style="width:100%">Turn on reminders</button>${note}</div>`;
+    else h = `<div class="card">
+      <div class="setrow"><span>Morning</span><input type="time" step="300" id="rem-m" value="${c.morning}"></div>
+      <div class="setrow"><span class="grow">Evening nudge<div class="small muted">Only if today isn't finished</div></span>
+        <input type="time" step="300" id="rem-e" value="${c.evening}"${c.eveningOn ? '' : ' disabled'}><input type="checkbox" class="switch" id="rem-eon"${c.eveningOn ? ' checked' : ''} aria-label="Evening nudge"></div>
+      <div class="small muted" style="margin-top:4px">Mon–Sat. Sunday is a rest day.</div>
+      <div class="row" style="flex-wrap:wrap;margin-top:12px"><button class="btn small ghost" id="rem-test">Send a test</button><button class="btn small danger" id="rem-off">Turn off</button></div>${note}</div>`;
+    el.innerHTML = h;
+    wireReminders();
+  }
+  function wireReminders() {
+    const on = $('#rem-on');
+    if (on) on.onclick = async () => {
+      on.disabled = true; on.textContent = 'Turning on…';
+      try {
+        if (await Notification.requestPermission() !== 'granted') return renderReminders();
+        const c = pushCfg(); await pushSubscribe(c); renderReminders('On. You\'ll get the first one at the next reminder time.'); syncStatus();
+      } catch (e) { renderReminders(`Couldn't turn on reminders (${e && e.message || e}). Check the connection and try again.`); }
+    };
+    const update = async patch => {
+      const c = Object.assign(pushCfg(), patch); savePush(c);
+      try { await pushSubscribe(c); renderReminders('Saved'); } catch (e) { renderReminders(`Saved here, but couldn't reach the reminder server (${e && e.message || e}). It retries next time the app opens.`); c.seen = null; savePush(c); }
+    };
+    const m = $('#rem-m'); if (m) m.onchange = () => { if (m.value) update({ morning: round5(m.value) }); };
+    const e = $('#rem-e'); if (e) e.onchange = () => { if (e.value) update({ evening: round5(e.value) }); };
+    const eon = $('#rem-eon'); if (eon) eon.onchange = () => update({ eveningOn: eon.checked });
+    const t = $('#rem-test');
+    if (t) t.onclick = async () => {
+      t.disabled = true;
+      try { const c = pushCfg(); if (c.seen !== todayKey()) await pushSubscribe(c);
+        const r = await pushApi('/test', { id: pushCfg().id });
+        renderReminders(r.status >= 200 && r.status < 300 ? 'Test sent. It should arrive in a few seconds.' : `The push service answered ${r.status}. Try turning reminders off and on.`);
+      } catch (err) { renderReminders(`Couldn't send a test (${err && err.message || err}).`); }
+    };
+    const off = $('#rem-off');
+    if (off) off.onclick = async () => {
+      const c = pushCfg();
+      try { if (c.id) await pushApi('/unsubscribe', { id: c.id }); } catch (e) {}
+      try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+      savePush(Object.assign(c, { on: false, id: null, seen: null, doneSent: null })); renderReminders('Reminders are off.');
+    };
   }
 
   // ---------- Shell ----------

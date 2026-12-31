@@ -1,5 +1,5 @@
 // Bump VERSION whenever you change index.html so phones pick up the new copy.
-const VERSION = 'traininglog-v8';
+const VERSION = 'traininglog-v9';
 // Small status cache the page writes for push notifications; survives version bumps.
 const STATUS = 'tl-status';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
@@ -23,13 +23,36 @@ self.addEventListener('fetch', e => {
 });
 
 // Push reminders. Payloads are encrypted by the Worker and carry only { app, kind, reminder, title?, body? }.
+// The text comes from the status the page last saved (see syncStatus in index.html), so no training data leaves the phone.
 // iOS revokes subscriptions that receive pushes without a visible notification, so always show one.
+const pad = n => String(n).padStart(2, '0');
+const localDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+async function readStatus() {
+  try {
+    const res = await (await caches.open(STATUS)).match(new URL('tl-status.json', self.registration.scope).href);
+    return res ? await res.json() : null;
+  } catch (e) { return null; }
+}
+async function reminderText(data) {
+  if (data.kind === 'test') return { title: 'Reminders are working', body: 'This is how your reminders will look.', left: null };
+  const st = await readStatus(), now = new Date();
+  let title = 'Training Log', left = null, total = null;
+  if (st && st.date === localDate(now)) ({ title, left, total } = st);
+  else if (st && st.week && st.week[now.getDay()]) { ({ title } = st.week[now.getDay()]); left = total = st.week[now.getDay()].count; }
+  if (left === null) return { title: data.title || 'Training Log', body: data.body || 'Time for today\'s session.', left };
+  if (left === 0) return { title, body: total ? 'All done today.' : 'Rest day.', left };
+  if (left === total) return { title: `${title} today`, body: `${plural(left, 'exercise')} · tap to start`, left };
+  return { title: `${plural(left, 'exercise')} left`, body: `${title} · tap to finish`, left };
+}
 self.addEventListener('push', e => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch (err) {}
-  const title = data.title || (data.kind === 'test' ? 'Reminders are working' : 'Training Log');
-  const body = data.body || (data.kind === 'test' ? 'Test push received.' : 'Time for today\'s session.');
-  e.waitUntil(self.registration.showNotification(title, { body, tag: 'reminder', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: './' } }));
+  e.waitUntil((async () => {
+    const t = await reminderText(data);
+    await self.registration.showNotification(t.title, { body: t.body, tag: 'reminder', icon: 'icons/icon-192.png', data: { url: './' } });
+    if (t.left !== null && self.navigator.setAppBadge) await (t.left ? self.navigator.setAppBadge(t.left) : self.navigator.clearAppBadge()).catch(() => {});
+  })());
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
