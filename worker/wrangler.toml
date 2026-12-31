@@ -1,0 +1,20 @@
+# Push reminders Worker. Deploy from this folder: npx wrangler deploy
+# Secrets are set with `npx wrangler secret put <NAME>` and never stored here:
+#   VAPID_PRIVATE_KEY  base64url private key (32 bytes)
+#   VAPID_SUBJECT      mailto: contact for the push services
+#   APPS               JSON map of app name -> allowed page origin, e.g. {"training-log":"https://<user>.github.io"}
+name = "push-reminders"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "REMINDERS"
+id = "6ea5ba33966e44deab57b3188b2cb897"
+
+[vars]
+# Public half of the VAPID pair: safe to commit, and the same value goes in the app.
+VAPID_PUBLIC_KEY = "BNiNuIu4uQ1rV637xcxly8QRm9KVPVWjCd5WBPPo24j8KUGBU7YlHBYnLvSrYl7jmIzL_Dm0MOJQmklpnJSCr4s"
+MAX_SUBS_PER_APP = "5"

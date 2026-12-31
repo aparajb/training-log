@@ -368,6 +368,10 @@
 
   // ---------- Storage ----------
   const KEY = 'traininglog.v1';
+  // Push reminders (see worker/). Both values are public; the VAPID private key lives only in the Worker's secrets.
+  const PUSH_URL = 'https://push-reminders.home-apps-27.workers.dev';
+  const VAPID_PUBLIC = 'BNiNuIu4uQ1rV637xcxly8QRm9KVPVWjCd5WBPPo24j8KUGBU7YlHBYnLvSrYl7jmIzL_Dm0MOJQmklpnJSCr4s';
+  const PUSH_APP = 'training-log';
   let state;
   const blank = () => ({ version: 1, setup: false, base: { week: 1, stage: 1, from: mondayOf(todayKey()) }, weights: { H: 10, L: 5 }, days: {} });
   function load() {
@@ -920,6 +924,9 @@
     h += `<h2>Study-break snacks</h2><div class="card small"><div class="muted" style="margin-bottom:6px">Once per study hour, pick one. Aim for 3–6 a day. No logging needed.</div><ul class="plain">
       <li>10 push-ups (stop 2 short of failure)</li><li>15 bodyweight squats</li><li>20 tibialis raises</li><li>15 calf raises on the stair</li><li>60 s deep squat hold</li><li>Walk the stairs 3 times</li></ul></div>`;
     h += `<h2>Daily reminder</h2><div class="card small">In <b>Reminders</b>: New Reminder → "Training Log" → tap ⓘ → turn on Date and Time (e.g. 6:30 am) → Repeat: Daily. Keep the app icon in your dock.</div>`;
+    // TEMPORARY (milestone 1): proves a push reaches the phone. Replaced by the Reminders card.
+    if ('PushManager' in window && 'serviceWorker' in navigator) h += `<h2>Push test</h2><div class="card small">
+      <button class="btn small" id="push-test">Subscribe and send a test</button><div class="muted" id="push-status" style="margin-top:8px"></div></div>`;
     h += `<h2>Backup</h2><div class="card small"><p style="margin:0 0 10px">Your logs live only on this phone.</p><div class="row" style="flex-wrap:wrap">
       <button class="btn small" id="export">Save backup</button><button class="btn small ghost" id="import-btn">Restore backup</button>
       <input type="file" id="import" accept="application/json,.json" hidden></div></div>`;
@@ -950,6 +957,22 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     };
+    const pt = $('#push-test');
+    if (pt) pt.onclick = async () => {
+      const say = t => { $('#push-status').textContent = t; };
+      try {
+        say('Asking for permission…');
+        if (await Notification.requestPermission() !== 'granted') return say('Notifications are off for this app (Settings → Notifications).');
+        const reg = await navigator.serviceWorker.ready;
+        const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(VAPID_PUBLIC) });
+        say('Registering…');
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const r1 = await pushApi('/subscribe', { app: PUSH_APP, subscription: sub.toJSON(), tz, reminders: [] });
+        say('Sending a test…');
+        const r2 = await pushApi('/test', { id: r1.id });
+        say(r2.status >= 200 && r2.status < 300 ? `Sent (push service: ${r2.status}). It should arrive in a few seconds.` : `Push service answered ${r2.status}.`);
+      } catch (err) { say(`Failed: ${err && err.message || err}`); }
+    };
     $('#import-btn').onclick = () => $('#import').click();
     $('#import').onchange = async e => {
       const f = e.target.files[0]; if (!f) return;
@@ -960,6 +983,15 @@
       e.target.value = '';
     };
     $('#reset').onclick = () => { if (!confirm('Delete all logs on this phone? This can\'t be undone.')) return; state = blank(); save(); renderAll(); toast('All data deleted'); };
+  }
+
+  // ---------- Push ----------
+  function b64uBytes(s) { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+  async function pushApi(path, body) {
+    const res = await fetch(PUSH_URL + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
   }
 
   // ---------- Shell ----------

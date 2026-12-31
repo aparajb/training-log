@@ -1,0 +1,7 @@
+# Worker local state and secrets: never commit
+worker/.dev.vars
+worker/.wrangler/
+node_modules/
+*.pem
+*vapid*.json
+.DS_Store
